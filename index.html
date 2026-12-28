@@ -98,7 +98,10 @@ function show(p) {
 document.addEventListener('contextmenu', e => e.preventDefault()); // What the app does for the page in MacIV, for a plain browser.
 const parts_ = ['emailTopInfo', 'emailMainWindow', 'emailMainWindow2', 'emailMainWindow3', 'navTopTitle', 'navTopImage', 'navBottomTitle', 'navBottomImage1', 'navBottomImage2'], sent = {}; let gone = new Set(), read = new Set(), letter = null; let past = [['hidden/OScafe', '']], spot = 0, now = null, turn = 0, ring = null; const got = {}, wavs = {};
 function id(a) { a = a.toLowerCase().replace(/^https?:\/\//, '').replace(/\/$/, '').replace(/\.html$/, ''); for (const t of [a, a + '/index', 'www.' + a, 'www.' + a + '/index']) if (sites.has(t.replaceAll('/', '~'))) return t.replaceAll('/', '~'); return null }
-function sound(n, own) { if (own && ring) ring.pause(); const s = new Audio('game/s/' + n + '.wav'); s.play().catch(() => {}); if (own) ring = s }
+// 5:23 on The Journey, from the music folder. A browser only lets music start after the first click; without the file it stays quiet.
+const music = new Audio('music/523.m4a'); music.loop = true; music.volume = 0.35;
+for (const k of ['pointerdown', 'keydown']) document.addEventListener(k, () => { if (music.paused && !music.error) music.play().catch(() => {}) }, true);
+function sound(n, own) { if (own && ring) ring.pause(); const s = new Audio('game/s/' + n + '.wav'); s.play().catch(() => {}); if (own) { ring = s; music.volume = 0.05; s.onpause = s.onended = () => { if (ring === s) music.volume = 0.35 } } }
 function arrive(i, p) { got[i] = p; if (arrive.for === i) arrive.then(p) }
 function load(i, then) { if (got[i]) return then(got[i]); arrive.for = i; arrive.then = then; const s = document.createElement('script'); s.src = 'site/' + encodeURIComponent(i) + '.js'; document.head.append(s) }
 function open_() {
