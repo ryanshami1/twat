@@ -103,10 +103,11 @@ final class WebPage: @unchecked Sendable {
     }
 
     /// The file for an address: `www.x.com/news.html` is `www.x.com/news.whm`, and a name alone means its first page.
-    static func file(_ address: String, _ root: URL) -> URL? {
+    static func file(_ address: String, _ root: URL, _ from: String = "") -> URL? {
         var a = address.lowercased().replacingOccurrences(of: "\\", with: "/").trimmingCharacters(in: .whitespaces)
         if a.hasPrefix("http://") { a.removeFirst(7) }; while a.hasSuffix("/") { a.removeLast() }; guard !a.isEmpty, !a.contains("..") else { return nil }
         if a.hasSuffix(".html") { a.removeLast(5) } else if a.hasSuffix(".htm") { a.removeLast(4) } else if !a.contains("/") { a += "/index" }
-        let u = root.appendingPathComponent("pc/html/" + a + ".whm"); return FileManager.default.fileExists(atPath: u.path) ? u : nil
+        // An episode has some pages of its own and shares the others with the main game.
+        return Set([from, ""]).sorted(by: >).map { root.appendingPathComponent($0 + "pc/html/" + a + ".whm") }.first { FileManager.default.fileExists(atPath: $0.path) }
     }
 }

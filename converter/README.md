@@ -20,6 +20,8 @@ swift run -c release converter "/path/to/Grand Theft Auto IV/GTAIV" ~/twat-site
 
 The first path is the folder that has `GTAIV.exe` in it. The second is a new folder for the website; it can't be inside the game. If you add the path of a saved game at the end, the pages show what they would show at that point in the story.
 
+If your game has The Lost and Damned and The Ballad of Gay Tony, their websites are included too.
+
 Then open `index.html` in the new folder.
 
 For music, put a song at `music/523.m4a` in the new folder. For the tab icon, put a picture at `icon.png`. Without them the site works too.

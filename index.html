@@ -9,6 +9,9 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden }
 #page { position: absolute; left: 0; top: 0; width: 640px; transform-origin: 0 0; overflow: hidden; color: #000; font-family: Web; font-size: 12px; line-height: 1.154 }
 #address { box-sizing: border-box; background: #fff; overflow: hidden }
 #typed { white-space: nowrap; color: #000; transform-origin: 0 0; line-height: 1.154 }
+#stage { container-type: size }
+#games { left: 1.2cqw; bottom: 3cqh; width: 9.4cqw; color: #fff; font: 400 1.15cqw/1.25 'Segoe UI', 'Helvetica Neue', sans-serif; text-shadow: 0 0 .3cqw #000, 0 0 .8cqw #000; cursor: pointer }
+#games div { padding: .7cqh 0 }
 .off { visibility: hidden }
 #page .cells { display: none }
 :where(#page) * { font-weight: normal; font-style: normal; font-synthesis: none; font-family: Web }
@@ -26,9 +29,10 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden }
 <img id="bar" src="game/t/browser/topbarpattern.png">
 <img id="back"><img id="forward"><img id="mail" src="game/t/browser/mailbut.png"><img id="home" src="game/t/browser/homebut.png">
 <div id="address"></div><div id="typed"></div><div id="track"></div><div id="thumb"></div>
+<div id="games"><div data-game="0">Grand Theft Auto IV</div><div data-game="1">The Lost and Damned</div><div data-game="2">The Ballad of Gay Tony</div></div>
 <img id="pointer" class="off">
 </div><script src="site/list.js"></script><script>
-const $ = i => document.getElementById(i), send = (k, v) => host(k, v === undefined ? '' : String(v)), pic = n => 'game/t/' + n + '.png';
+const $ = i => document.getElementById(i), send = (k, v) => host(k, v === undefined ? '' : String(v)), pic = n => 'game/' + (frames.has(games[game] + 't/' + n) ? games[game] : '') + 't/' + n + '.png';
 const stage = $('stage'), port = $('port'), page = $('page'), pointer = $('pointer');
 let W = 0, H = 0, desk = true, at = 0, whole = 640, typing = null, url = '', can = [false, false], mouse = [0.5, 0.5], over = '', waiting = false;
 // Middle and size of each part.
@@ -97,16 +101,24 @@ function show(p) {
 }
 document.addEventListener('contextmenu', e => e.preventDefault()); // What the app does for the page in MacIV, for a plain browser.
 const parts_ = ['emailTopInfo', 'emailMainWindow', 'emailMainWindow2', 'emailMainWindow3', 'navTopTitle', 'navTopImage', 'navBottomTitle', 'navBottomImage1', 'navBottomImage2'], sent = {}; let gone = new Set(), read = new Set(), letter = null; let past = [['hidden/OScafe', '']], spot = 0, now = null, turn = 0, ring = null; const got = {}, wavs = {};
-function id(a) { a = a.toLowerCase().replace(/^https?:\/\//, '').replace(/\/$/, '').replace(/\.html$/, ''); for (const t of [a, a + '/index', 'www.' + a, 'www.' + a + '/index']) if (sites.has(t.replaceAll('/', '~'))) return t.replaceAll('/', '~'); return null }
+// 0 is GTA IV, 1 The Lost and Damned, 2 The Ballad of Gay Tony. An episode has pages of its own and shares the others.
+const games = ['', 'tlad/', 'tbogt/']; let game = 0;
+function own(i) { return sites[game].has(i) ? games[game] + i : i }
+function id(a) { a = a.toLowerCase().replace(/^https?:\/\//, '').replace(/\/$/, '').replace(/\.html$/, ''); for (const t of [a, a + '/index', 'www.' + a, 'www.' + a + '/index']) if (sites[game].has(t.replaceAll('/', '~')) || sites[0].has(t.replaceAll('/', '~'))) return t.replaceAll('/', '~'); return null }
+// An address that only another game knows takes you to that game.
+function find(a) { const was = game; let i = id(a); for (let g = 0; !i && g < 3; g++) { game = g; i = id(a) } if (!i) game = was; if (game !== was) choose(); return i }
+function choose() { for (const b of document.querySelectorAll('[data-game]')) b.style.opacity = +b.dataset.game === game ? 1 : .65 }
+for (const b of document.querySelectorAll('[data-game]')) b.addEventListener('mousedown', e => { e.preventDefault(); e.stopPropagation(); if (!waiting) { sound('click'); change(+b.dataset.game) } });
+function change(g) { if (g === game) return; game = g; gone = new Set(); read = new Set(); letter = null; for (const k in sent) delete sent[k]; choose(); past = [['hidden/OScafe', ''], ['www.eyefind.info', '']]; spot = 1; open_() }
 // 5:23 on The Journey, from the music folder. A browser only lets music start after the first click; without the file it stays quiet.
 const music = new Audio('music/523.m4a'); music.loop = true; music.volume = 0.35;
 for (const k of ['pointerdown', 'keydown']) document.addEventListener(k, () => { if (music.paused && !music.error) music.play().catch(() => {}) }, true);
 function sound(n, own) { if (own && ring) ring.pause(); const s = new Audio('game/s/' + n + '.wav'); s.play().catch(() => {}); if (own) { ring = s; music.volume = 0.05; s.onpause = s.onended = () => { if (ring === s) music.volume = 0.35 } } }
 function arrive(i, p) { got[i] = p; if (arrive.for === i) arrive.then(p) }
-function load(i, then) { if (got[i]) return then(got[i]); arrive.for = i; arrive.then = then; const s = document.createElement('script'); s.src = 'site/' + encodeURIComponent(i) + '.js'; document.head.append(s) }
+function load(i, then) { if (got[i]) return then(got[i]); arrive.for = i; arrive.then = then; const s = document.createElement('script'); s.src = 'site/' + i.split('/').map(encodeURIComponent).join('/') + '.js'; document.head.append(s) }
 function open_() {
-  const [a, n] = past[spot], t = ++turn; if (ring) ring.pause(); wait(); let i = id(a), asked = a; const lost = !i; if (lost) i = 'www.eyefind.info~error'; if (n && sites.has(i + '!' + n)) i += '!' + n;
-  load(i, p => setTimeout(() => { if (t !== turn) return; now = p; const d = i === 'hidden~oscafe'; const f = {}; for (const k in p.fill) f[k] = p.fill[k].replaceAll('ASKED-ADDRESS', asked.replace(/[<>&]/g, '')); if (!d) location.hash = a; else history.replaceState(null, '', location.pathname);
+  const [a, n] = past[spot], t = ++turn; if (ring) ring.pause(); wait(); let i = find(a), asked = a; const lost = !i; if (lost) i = 'www.eyefind.info~error'; if (n && (sites[game].has(i + '!' + n) || sites[0].has(i + '!' + n))) i += '!' + n;
+  load(own(i), p => setTimeout(() => { if (t !== turn) return; now = p; const d = i === 'hidden~oscafe'; const f = {}; for (const k in p.fill) f[k] = p.fill[k].replaceAll('ASKED-ADDRESS', asked.replace(/[<>&]/g, '')); if (!d) location.hash = (game ? games[game] : '') + a; else history.replaceState(null, '', location.pathname);
     show({ html: p.html, css: p.css, back: p.back, url: d ? '' : a, desk: d, can: [spot > 1, spot + 1 < past.length], side: 'twat', fill: f }); if (p.mail.length) { letter = null; inbox() } }, 200));
 }
 // The inbox of this test holds every email of the game at once, below each other.
@@ -126,7 +138,7 @@ function typeOut(i, v) {
 function visit(a, n) { past = past.slice(0, spot + 1).concat([[a, n || '']]); spot = past.length - 1; open_() }
 function step(d) { if (spot + d > 0 && spot + d < past.length) { spot += d; open_() } }
 function host(k, v) {
-  if (k === 'ready') { const h = decodeURIComponent(location.hash.slice(1)); if (h) { past.push([h, '']); spot = 1 } setTimeout(open_) }
+  if (k === 'ready') { let h = decodeURIComponent(location.hash.slice(1)); for (const g of [1, 2]) if (h.startsWith(games[g])) { game = g; h = h.slice(games[g].length) } choose(); if (h) { past.push([h, '']); spot = 1 } setTimeout(open_) }
   else if (k === 'click' || k === 'key') sound(k); else if (k === 'back') { sound('back'); step(-1) } else if (k === 'forward') { sound('back'); step(1) }
   else if (k === 'home') visit('www.eyefind.info'); else if (k === 'mail') visit('mail.eyefind.info'); else if (k === 'typed') visit(v);
   else if (k === 'go') { if (/^m\d+$/.test(v)) { letter = +v.slice(1); read.add(letter); if (sent[letter]) sent[letter] = 'done'; /* answered: the email again, now with the delete button */ return inbox(true) } if ((v === '30' || v === '31') && letter !== null && !sent[letter]) { sent[letter] = v; inbox(true); return typeOut(letter, v) } if (v === '21' && letter !== null && now.mail.length) { gone.add(letter); letter = null; return inbox(true) }

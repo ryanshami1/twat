@@ -7,7 +7,9 @@ To visit, go to https://ryanshami1.github.io/twat
 ## What works
 
 - The game's websites, with their links, pictures and font. You can type an address too.
-- Eyefind mail with 123 of the game's emails. You can open them, answer yes or no, and delete them.
+- The websites of The Lost and Damned and The Ballad of Gay Tony, like The Lost MC, Bleeter and The Celebinator. Pick a game at the bottom left, or type an address and it goes to the right one.
+- The episodes' own news, adverts and emails.
+- Eyefind mail with 123 of the game's emails, and 44 more from the episodes. You can open them, answer yes or no, and delete them.
 - The clicking and typing sounds, and the VIP ringtones.
 - "5:23" from The Journey in the background. It starts at your first click.
 

@@ -4,25 +4,33 @@ import Foundation
 final class WebMemory {
     /// Numbers every script can see, by their place in the game's list.
     var globals = [Int32](repeating: 0, count: 4096)
+    /// The few numbers far behind those, by the place the script itself uses.
+    var far: [Int: Int32] = [:]
     /// Whether the inbox and the news come from a saved game.
     let saved: Bool
     static let inbox = 968, slots = 39
+    /// 0 for GTA IV, 1 for The Lost and Damned, 2 for The Ballad of Gay Tony. The episodes' scripts keep the same numbers a few places further on.
+    let episode: Int; var shift: Int { [0, 3, 7][episode] }
 
     /// A save keeps these numbers in one piece. The inbox shows where: a list of 40 places, each beginning with a 3.
-    init(save d: Data?) {
-        var from: Int?; let b = d.map(Blob.init)
+    init(save d: Data?, episode e: Int = 0, adverts: [Int32] = Array(0..<15)) {
+        episode = e;         var from: Int?; let b = d.map(Blob.init)
         if let b { for i in stride(from: 0, to: b.count - 1700, by: 4) where b.u32(i) == 40 && (0..<40).allSatisfy({ b.u32(i + 4 + 40 * $0) == 3 }) { let g = i - 4 * Self.inbox; if g > 0 { from = g; break } } }
         saved = from != nil
         if let b, let g = from { for i in globals.indices { globals[i] = Int32(bitPattern: b.u32(g + 4 * i)) } } else {
             // As the game's first script leaves them: an empty inbox and one story in the news.
             globals[Self.inbox] = 40; for k in 0..<40 { globals[Self.inbox + 1 + 10 * k] = 3; for j in 2...4 { globals[Self.inbox + 10 * k + j] = -1 } }
             globals[1451] = 1; globals[1452] = 2; globals[1453] = 1 << 22 | 1 << 21; globals[1450] = -1
+            // Every story has a place, with its turn and whether it is out. An episode shows the news that only it has, the newest first.
+            if e > 0 { let news = e == 1 ? [7, 10, 15, 16, 24, 30] : [7, 24, 27, 30, 31, 33, 39, 47, 48]; globals[1451] = Int32(news.last!); globals[1452] = 49; globals[1453] = Int32(news.count + 1); for (i, s) in news.enumerated() { globals[1453 + s] = Int32(i + 1) << 22 | 1 << 21 } }
+            // The Celebinator gets new stories during the episode. Here all of them are out.
+            if e == 2 { far[42941] = 6; for k in 0..<6 { far[42942 + k] = 1 } }
         }
         for i in 830...945 { globals[i] = 0 }; globals[946] = -1
         // The page the scripts write to is always number 1, and it is GTA IV's own inbox that is looked at.
         self[857, 0] = 1; self[857, 4] = 1; self[857, 40] = -1; self[851, 8] = -1; self[851, 12] = -1; self[851, 16] = -1
         globals[939] = Int32(bitPattern: Float(537.6).bitPattern); globals[941] = Int32(bitPattern: Float(640).bitPattern)
-        globals[947] = 5; for (i, a) in Array(0..<15).shuffled().prefix(5).enumerated() { globals[948 + i] = Int32(a) }
+        globals[947] = 5; for (i, a) in adverts.shuffled().prefix(5).enumerated() { globals[948 + i] = a }
     }
     /// A number inside one of the lists, counted in bytes from its start as the scripts do.
     subscript(_ g: Int, _ byte: Int) -> Int32 { get { globals[g + byte / 4] } set { globals[g + byte / 4] = newValue } }
@@ -83,11 +91,11 @@ final class WebScript {
     private func fail(_ s: String) { if trouble == nil { trouble = "\(s) at \(pc)" }; done = true }
     private func read(_ a: Int) -> Int32 {
         if a >= Self.text { return (0..<4).reduce(0) { $0 | Int32(truncatingIfNeeded: UInt32(byte(a + $1)) << UInt32(8 * $1)) } }
-        if a >= Self.shared { let i = (a - Self.shared) / 4; return i < memory.globals.count ? memory.globals[i] : 0 }
+        if a >= Self.shared { let k = (a - Self.shared) / 4, i = k - memory.shift; return memory.globals.indices.contains(i) ? memory.globals[i] : memory.far[k] ?? 0 }
         if a >= Self.own { let i = (a - Self.own) / 4; return i < statics.count ? statics[i] : 0 }; return a >= 0 && a / 4 < stack.count ? stack[a / 4] : 0
     }
     private func write(_ a: Int, _ v: Int32) {
-        if a >= Self.text { return }; if a >= Self.shared { let i = (a - Self.shared) / 4; if i < memory.globals.count { memory.globals[i] = v }; return }
+        if a >= Self.text { return }; if a >= Self.shared { let k = (a - Self.shared) / 4, i = k - memory.shift; if memory.globals.indices.contains(i) { memory.globals[i] = v } else if k >= 0 { memory.far[k] = v }; return }
         if a >= Self.own { let i = (a - Self.own) / 4; if i < statics.count { statics[i] = v }; return }; if a >= 0, a / 4 < stack.count { stack[a / 4] = v }
     }
     private func byte(_ a: Int) -> UInt8 { if a >= Self.text { let i = a - Self.text; return i < letters.count ? letters[i] : 0 }; return a > 0 ? UInt8(truncatingIfNeeded: read(a & ~3) >> Int32(8 * (a & 3))) : 0 }
@@ -148,6 +156,7 @@ final class WebScript {
         case 68: push(0)
         case 69: let to = pop(), s = pop(); put(bytes(s), to, Int(code[at + 1])); case 70: let to = pop(), v = pop(); put(Array("\(v)".utf8), to, Int(code[at + 1]))
         case 71: let to = pop(), s = pop(); put(bytes(to) + bytes(s), to, Int(code[at + 1])); case 72: let to = pop(), v = pop(); put(bytes(to) + Array("\(v)".utf8), to, Int(code[at + 1]))
+        case 75: let to = Int(pop()), room = Int(pop()), n = Int(pop()), v = (0..<min(max(n, 0), 256)).map { _ in pop() }.reversed() as [Int32]; for i in 0..<min(max(room, 0), 256) { write(to + 4 * i, i < v.count ? v[i] : 0) }
         case 80...: push(Int32(o) - 96)
         case 0: break
         default: fail("it uses command \(o)") }
@@ -173,6 +182,7 @@ final class WebScript {
         case 0x5373544E: out = arg(0) >> (arg(1) & 31) & 1
         case 0x39551B76: let p = Int(arg(0)); write(p, read(p) | 1 << (arg(1) & 31))
         case 0x68FF7165: out = Int32(bitPattern: joaat(string(arg(0)))); case 0x080B4F21: out = string(arg(0)).lowercased() == string(arg(1)).lowercased() ? 1 : 0
+        case 0x7D7619D2: out = Int32(memory.episode); case 0x37D022E0: out = 1; case 0x108B4A25: out = Int32(keep(Array(String((say(string(arg(0))) ?? "").prefix(Int(max(0, arg(1))))).utf8)))
         case 0x39FD432B: out = Int32(Calendar(identifier: .gregorian).component(.weekday, from: Date()) - 1)
         case 0x52FC763A, 0x0F5D1937: out = 1
         case 0x09FD24F3: out = Int32(bitPattern: Float(640).bitPattern)
@@ -182,7 +192,7 @@ final class WebScript {
         // Whether there is money for a ringtone. It is only for show, so there always is.
         case 0x517B7068: out = 1
         // Known, but with nothing to do here: tidying up, scrolling, which buttons work, the clock, paying, the phone.
-        case 0x31A77970, 0x1105259C, 0x58524B04, 0x44C27071, 0x55DE40EE, 0x78C17971, 0x53456730, 0x5B4452F3, 0x75706300, 0x32501B1E, 0x2BCD1ECA, 0x62E319C6, 0x5996315E, 0x537379A8, 0x48994D58, 0x18A22AE4, 0x5F5E7F39, 0x29827605, 0x20421014, 0x27E421EA: break
+        case 0x31A77970, 0x1105259C, 0x58524B04, 0x44C27071, 0x55DE40EE, 0x78C17971, 0x53456730, 0x5B4452F3, 0x75706300, 0x32501B1E, 0x2BCD1ECA, 0x62E319C6, 0x5996315E, 0x537379A8, 0x48994D58, 0x18A22AE4, 0x5F5E7F39, 0x29827605, 0x20421014, 0x27E421EA, 0x616F492C, 0x4013147B: break
         default: unknown.insert(what) }
         for i in 0..<back { push(i == 0 ? out : 0) }
     }
