@@ -182,7 +182,7 @@ final class WebScript {
         case 0x5373544E: out = arg(0) >> (arg(1) & 31) & 1
         case 0x39551B76: let p = Int(arg(0)); write(p, read(p) | 1 << (arg(1) & 31))
         case 0x68FF7165: out = Int32(bitPattern: joaat(string(arg(0)))); case 0x080B4F21: out = string(arg(0)).lowercased() == string(arg(1)).lowercased() ? 1 : 0
-        case 0x7D7619D2: out = Int32(memory.episode); case 0x37D022E0: out = 1; case 0x108B4A25: out = Int32(keep(Array(String((say(string(arg(0))) ?? "").prefix(Int(max(0, arg(1))))).utf8)))
+        case 0x7D7619D2: out = Int32(memory.episode); case 0x37D022E0: out = 1; case 0x1D9853EA: out = 1 /* on a PC */; case 0x7E8C7096: break /* on an Xbox */; case 0x108B4A25: out = Int32(keep(Array(String((say(string(arg(0))) ?? "").prefix(Int(max(0, arg(1))))).utf8)))
         case 0x39FD432B: out = Int32(Calendar(identifier: .gregorian).component(.weekday, from: Date()) - 1)
         case 0x52FC763A, 0x0F5D1937: out = 1
         case 0x09FD24F3: out = Int32(bitPattern: Float(640).bitPattern)
