@@ -1,0 +1,36 @@
+# Adds a website that was sent in as an issue once the owner gives it the label "approved", and takes it off when the label goes.
+name: websites
+on:
+  issues:
+    types: [labeled, unlabeled]
+permissions:
+  contents: write
+  issues: write
+  pages: write
+concurrency: websites
+jobs:
+  add:
+    if: github.event.label.name == 'approved'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          BODY: ${{ github.event.issue.body }}
+          NUMBER: ${{ github.event.issue.number }}
+          WHAT: ${{ github.event.action }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$WHAT" = labeled ]; then python3 people/add.py issue > said.txt || BAD=1; else python3 people/add.py remove "$NUMBER" > said.txt || BAD=1; fi
+          cat said.txt
+          if [ -z "$BAD" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add people
+            if ! git diff --cached --quiet; then
+              git commit -q -m "Websites: issue $NUMBER"
+              git push -q
+              gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" > /dev/null
+            fi
+          fi
+          gh issue comment "$NUMBER" --repo "$GITHUB_REPOSITORY" --body-file said.txt
+          [ -z "$BAD" ]
