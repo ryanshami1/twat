@@ -67,7 +67,7 @@ def read(data, issue):
         raise Wrong('the file could not be read')
     need(isinstance(s, dict), 'there is no website in the file')
     a = s.get('address')
-    need(isinstance(a, str) and len(a) <= 40 and re.fullmatch(r'www\.[a-z0-9]([a-z0-9-]*[a-z0-9])?\.[a-z0-9]+', a), 'its address can not be used')
+    need(isinstance(a, str) and len(a) <= 40 and re.fullmatch(r'www\.[a-z0-9]([a-z0-9-]*[a-z0-9])?\.[a-z0-9]+|[a-z0-9]([a-z0-9-]*[a-z0-9])?\.websitebuilder\.com', a) and a != 'www.websitebuilder.com', 'its address can not be used')
     need(f'"{a}~' not in (HERE.parent / 'site/list.js').read_text(), 'the game already has a website at that address')
     old = HERE / a / 'site.json'
     need(not old.exists() or json.loads(old.read_text()).get('issue') == issue, 'someone else already has that address')

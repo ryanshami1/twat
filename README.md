@@ -18,8 +18,8 @@ Emails go back to unread when you reload the page.
 
 ## Put your own website on it
 
-1. Make a website on the tw@ page of [MacIV](https://github.com/ryanshami1/MacIV).
-2. Press "send it in". MacIV saves a zip file and opens a new issue here.
+1. Make a website on the tw@ page of [MacIV](https://github.com/ryanshami1/MacIV) or [WinIV](https://github.com/ryanshami1/WinIV).
+2. Press "send it in". It saves a zip file and opens a new issue here.
 3. Drag the zip file into the issue and create it.
 
 Your website goes online once it has been approved. Only send words and pictures you may share.
